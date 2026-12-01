@@ -13,7 +13,7 @@ Distributed as an ad-hoc-signed, unnotarized .app zip on GitHub Releases. Own co
 ## Commands
 
 ```sh
-./bundle.sh                 # release build -> target/JPEGmicro.app (icon, Info.plist, ad-hoc codesign)
+./bundle.sh                 # release build -> target/bundle.noindex/JPEGmicro.app (icon, Info.plist, ad-hoc codesign)
 ./bundle.sh --install       # also copies to /Applications/Werkzeuge
 cargo run --release --bin jpegmicro-cli -- --dry-run <files or folders>
 cargo run --release --bin jpegmicro -- <paths>   # GUI; paths on argv are processed at launch

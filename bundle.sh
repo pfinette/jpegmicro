@@ -7,7 +7,8 @@ cd "$(dirname "$0")"
 
 cargo build --release
 
-APP="target/JPEGmicro.app"
+# Assembled in a .noindex folder, so Spotlight and Alfred don't list a second copy.
+APP="target/bundle.noindex/JPEGmicro.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/jpegmicro "$APP/Contents/MacOS/JPEGmicro"

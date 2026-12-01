@@ -78,7 +78,7 @@ Needs Rust (`rustup`) and the Xcode command-line tools (`xcode-select --install`
 ```sh
 git clone https://github.com/pfinette/jpegmicro.git
 cd jpegmicro
-./bundle.sh            # builds target/JPEGmicro.app
+./bundle.sh            # builds target/bundle.noindex/JPEGmicro.app
 ./bundle.sh --install  # also copies it to /Applications/Werkzeuge
 ```
 
