@@ -206,6 +206,29 @@ static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 
 struct InFlight;
 
+/// Files between writing the temp file and renaming it into place.
+/// Quitting then would leave the original in the Trash and nothing at its path.
+static SWAPPING: AtomicUsize = AtomicUsize::new(0);
+
+pub fn swap_in_progress() -> bool {
+    SWAPPING.load(Ordering::SeqCst) > 0
+}
+
+struct Swap;
+
+impl Swap {
+    fn enter() -> Self {
+        SWAPPING.fetch_add(1, Ordering::SeqCst);
+        Swap
+    }
+}
+
+impl Drop for Swap {
+    fn drop(&mut self) {
+        SWAPPING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 impl InFlight {
     fn enter() -> Self {
         IN_FLIGHT.fetch_add(1, Ordering::Relaxed);
@@ -233,7 +256,7 @@ fn analyze_inner(bytes: &[u8], settings: &Settings) -> Result<Analysis, String> 
         }
         // MozJPEG can't carry secondary images, so a gain map would be lost.
         if m.marker == Marker::APP(2) && m.data.starts_with(b"MPF\0") {
-            return Ok(skipped(size, "multi-picture (HDR gain map)"));
+            return Ok(skipped(size, "HDR gain map"));
         }
         if keep_marker(m.marker) {
             markers.push((m.marker, m.data.to_vec()));
@@ -419,6 +442,8 @@ pub fn replace_file(path: &Path, new_bytes: &[u8]) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().ok_or_else(|| io::Error::other("no file name"))?;
     let tmp = dir.join(format!(".{}.jpegmicro-tmp", name.to_string_lossy()));
+    let _swap = Swap::enter();
+    let mut trashed = false;
 
     let result = (|| {
         let mut f = fs::File::create(&tmp)?;
@@ -436,13 +461,22 @@ pub fn replace_file(path: &Path, new_bytes: &[u8]) -> io::Result<()> {
         drop(f);
 
         move_to_trash(path)?;
+        trashed = true;
         fs::rename(&tmp, path)
     })();
 
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp);
+    // Once the original is in the Trash, the temp file holds the only copy at this path.
+    match result {
+        Err(e) if trashed => Err(io::Error::other(format!(
+            "original is in the Trash and the new file is at {}: {e}",
+            tmp.display()
+        ))),
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            Err(e)
+        }
+        ok => ok,
     }
-    result
 }
 
 fn verify_jpeg(path: &Path, expected_len: usize) -> io::Result<()> {

@@ -69,16 +69,17 @@ Hardware skin, after Klevgrand plugins, Ableton Live and fm1-sampler: the window
 - Title strip (in the title bar, beside the traffic lights): spaced JPEGMICRO wordmark, a dim "Originals go to the Trash" legend and a status LCD (READY, WORKING 3/12, DONE 12/12). Dragging the strip moves the window; double-clicking zooms.
 - Screen: one track per file. Each track's LED meter is as long as the original file, relative to the largest in the list. Kept bytes light grey segments; removed bytes light orange. Statuses are uppercase LCD text; details go in tooltips; right-click offers Show in Finder.
 - Control row: a three-position STRICTNESS switch, a MIN SAVING arc knob (drag up or down, arrow keys when focused, double-click resets to 5%), an orange SAVED readout and a CLEAR button. Custom controls report accessibility roles (radio button, slider, button).
-- Orange `#FF6A1F` is the only accent and always means saved bytes or the active setting.
+- Orange `#FF6A1F` is the only accent and always means saved bytes or the active setting. The error color is a pink-red (hue 349°) so it stays apart from the orange (hue 18°) in adjacent rows. Dim light text is 4.75:1 on the face.
 - Type: DIN Alternate Bold for the wordmark and faceplate labels, SF Mono on screens, SF Pro for tooltips and menus. All load from the system at startup, with egui's fonts as fallback.
 
 | Token | Light face | Dark face |
 |---|---|---|
 | Face / groove | `#E7E5DF` / `#C9C5BC` | `#2B2B2A` / `#444442` |
-| Ink / dim | `#1B1B1A` / `#6F6C66` | `#ECEAE4` / `#9A978F` |
+| Ink / dim | `#1B1B1A` / `#66635D` | `#ECEAE4` / `#9A978F` |
 | Screen / edge | `#1A1B1D` / `#9C9890` | `#17181A` / `#0E0E0F` |
 | Screen text / dim | `#E6E4DE` / `#828488` | same |
 | Segment off / kept | `#2C2E32` / `#9A9DA3` | same |
+| Error (screen text) | `#FF5C7A` | same |
 
 - macOS conventions: overlay scrollbars, a 0.6 s tooltip delay, labels that can't be selected, and ⌘W to close.
 - egui stops repainting a window that macOS reports as covered, so screenshots of a background window show stale progress. For the same reason a Dock bounce when a batch finishes wouldn't fire reliably, so there is none.
@@ -145,4 +146,6 @@ Test set: 16 iPhone 14 Pro JPEGs (12 MP, 4:2:0, q≈93, GPS, Photos xattrs). The
 
 - The footer's saved % uses the size of every finished file as the denominator, including skipped files.
 - Settings changed mid-run apply only to the next drop.
+- Closing the window (or ⌘W) while a file is between the temp write and the final rename waits for that file to land, because quitting then would leave the original in the Trash with nothing at its path. Other files still in the queue are dropped on quit and stay untouched. ⌘Q is not intercepted.
+- If the final rename fails after the original is in the Trash, the temp file is kept and the error names it, so no bytes are lost.
 - MPF files (iPhone HDR gain maps, Ultra HDR) are skipped. Supporting them would mean re-appending the secondary images after EOI and rewriting the MPF offsets.

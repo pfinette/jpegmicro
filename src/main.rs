@@ -1,4 +1,5 @@
 use std::ops::RangeInclusive;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -8,7 +9,7 @@ use eframe::egui::{
     self, Align, Align2, Color32, FontData, FontDefinitions, FontFamily, FontId, Layout, Rect, Role, Sense, Stroke,
     StrokeKind, Theme, WidgetInfo, pos2, vec2,
 };
-use jpegmicro::{Outcome, Settings, Strictness, collect_jpegs, format_size, process_file, worker_pool};
+use jpegmicro::{Outcome, Settings, Strictness, collect_jpegs, format_size, process_file, swap_in_progress, worker_pool};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -50,14 +51,14 @@ const LIGHT: Palette = Palette {
     face: Color32::from_rgb(0xE7, 0xE5, 0xDF),
     groove: Color32::from_rgb(0xC9, 0xC5, 0xBC),
     ink: Color32::from_rgb(0x1B, 0x1B, 0x1A),
-    dim: Color32::from_rgb(0x6F, 0x6C, 0x66),
+    dim: Color32::from_rgb(0x66, 0x63, 0x5D),
     screen: Color32::from_rgb(0x1A, 0x1B, 0x1D),
     screen_edge: Color32::from_rgb(0x9C, 0x98, 0x90),
     screen_text: Color32::from_rgb(0xE6, 0xE4, 0xDE),
     screen_dim: Color32::from_rgb(0x82, 0x84, 0x88),
     seg_off: Color32::from_rgb(0x2C, 0x2E, 0x32),
     seg_kept: Color32::from_rgb(0x9A, 0x9D, 0xA3),
-    error: Color32::from_rgb(0xFF, 0x6B, 0x5B),
+    error: Color32::from_rgb(0xFF, 0x5C, 0x7A),
 };
 
 const DARK: Palette = Palette {
@@ -161,6 +162,9 @@ struct App {
 
     /// Paths given on the command line, processed on the first frame.
     launch_paths: Vec<PathBuf>,
+
+    /// The user asked to quit while a file was mid-swap; close once it lands.
+    quit_pending: bool,
 }
 
 impl App {
@@ -169,7 +173,7 @@ impl App {
         let prefs = cc.storage.and_then(|s| eframe::get_value(s, eframe::APP_KEY)).unwrap_or_default();
         let (tx, rx) = channel();
         let launch_paths = std::env::args_os().skip(1).map(PathBuf::from).collect();
-        Self { prefs, rows: Vec::new(), tx, rx, pool: worker_pool(), launch_paths }
+        Self { prefs, rows: Vec::new(), tx, rx, pool: worker_pool(), launch_paths, quit_pending: false }
     }
 
     fn busy(&self) -> bool {
@@ -178,8 +182,10 @@ impl App {
 
     fn enqueue(&mut self, dropped: Vec<PathBuf>, ctx: &egui::Context) {
         // Skip files already in the list that are queued or running.
+        let active: HashSet<&PathBuf> =
+            self.rows.iter().filter(|r| matches!(r.status, Status::Queued | Status::Working)).map(|r| &r.path).collect();
         let mut files = collect_jpegs(&dropped);
-        files.retain(|f| !self.rows.iter().any(|r| &r.path == f && matches!(r.status, Status::Queued | Status::Working)));
+        files.retain(|f| !active.contains(f));
         if files.is_empty() {
             return;
         }
@@ -557,7 +563,11 @@ fn track(ui: &mut egui::Ui, row: &Row, largest: u64) {
                 }
                 Status::Done(Outcome::Skipped { reason, .. }) => {
                     status_text(&format!("SKIPPED: {}", reason.to_uppercase()), p.screen_dim);
-                    None
+                    Some(match reason.as_str() {
+                        "HDR gain map" => "Re-encoding would drop the gain map embedded in this file, so it stays as it is.".into(),
+                        "CMYK" => "CMYK files aren't supported, so this one stays as it is.".into(),
+                        _ => format!("Left as it is: {reason}"),
+                    })
                 }
                 Status::Working | Status::Done(Outcome::Compressed { .. }) => unreachable!(),
             }
@@ -609,8 +619,17 @@ impl eframe::App for App {
         if !dropped.is_empty() {
             self.enqueue(dropped, &ctx);
         }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::W)) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+
+        // Quit at once, or after the file being swapped lands.
+        let close_wanted = ctx.input(|i| i.viewport().close_requested() || (i.modifiers.command && i.key_pressed(egui::Key::W)));
+        self.quit_pending |= close_wanted;
+        if self.quit_pending {
+            if swap_in_progress() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
 
         // Left margin clears the traffic lights; the 32 pt strip centers on them.
