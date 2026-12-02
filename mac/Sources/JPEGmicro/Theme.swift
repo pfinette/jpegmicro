@@ -71,26 +71,30 @@ struct Control<Content: View>: View {
 /// The three-position STRICTNESS switch. The chosen position lights up.
 struct StrictnessSwitch: View {
     @Binding var value: Strictness
-    private let segment: CGFloat = 86
+    private let segment: CGFloat = 84
 
     var body: some View {
+        // The frame and dividers sit between segments, never on them, so the lit
+        // position keeps the same 2 pt gap to every line around it.
         HStack(spacing: 0) {
             ForEach(Array(Strictness.allCases.enumerated()), id: \.offset) { i, s in
                 let on = s == value
+                if i > 0 { Theme.ink.frame(width: 1, height: 22) }
                 Button { value = s } label: {
                     Text(s.rawValue.uppercased()).font(.din(11)).tracking(1)
                         .foregroundStyle(on ? Theme.onAccent : Theme.ink)
-                        .frame(width: segment - 4, height: 20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(RoundedRectangle(cornerRadius: 2).fill(on ? Theme.accent : .clear))
-                        .frame(width: segment, height: 24)
+                        .padding(2)
+                        .frame(width: segment, height: 22)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(Theme.ink).frame(width: 1) } }
                 .accessibilityLabel(s.rawValue.capitalized)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .padding(1)
         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.ink, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Strictness")
@@ -117,9 +121,11 @@ struct Knob: View {
                     }
                     .onEnded { _ in dragged = 0; set(value.rounded()) })
                 .simultaneousGesture(TapGesture(count: 2).onEnded { set(reset) })
-                .focusable()
+                // Focus comes from keyboard navigation only, so the ring never shows at launch.
+                .focusable(interactions: .activate)
                 .focusEffectDisabled()
                 .focused($focused)
+                .overlay { if focused { Circle().stroke(Theme.accent, lineWidth: 1.5).frame(width: 45, height: 45) } }
                 .onKeyPress(keys: [.upArrow, .rightArrow]) { _ in set(value.rounded() + 1); return .handled }
                 .onKeyPress(keys: [.downArrow, .leftArrow]) { _ in set(value.rounded() - 1); return .handled }
             Text("\(Int(value.rounded()))%").font(.mono(12)).foregroundStyle(Theme.ink)
@@ -151,10 +157,6 @@ struct Knob: View {
         pointer.move(to: CGPoint(x: c.x + 0.3 * body * d.x, y: c.y + 0.3 * body * d.y))
         pointer.addLine(to: CGPoint(x: c.x + (body - 2.5) * d.x, y: c.y + (body - 2.5) * d.y))
         ctx.stroke(pointer, with: .color(Theme.face), lineWidth: 2.5)
-        if focused {
-            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r - 3, y: c.y - r - 3, width: (r + 3) * 2, height: (r + 3) * 2).insetBy(dx: 1, dy: 1)),
-                       with: .color(Theme.accent), lineWidth: 1.5)
-        }
     }
 }
 
