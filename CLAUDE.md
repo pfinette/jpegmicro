@@ -8,15 +8,16 @@ Distributed as an ad-hoc-signed, unnotarized .app zip on GitHub Releases. Own co
 
 - macOS only. It was first written on Linux; the Linux code paths are gone.
 - `cargo build --release`, `cargo clippy --all-targets` and `cargo test` are clean.
+- Since 0.2.0 the app is SwiftUI (`mac/`) over the Rust engine, which it runs as `jpegmicro-cli --serve`. egui is gone.
 - The CLI, metadata and speed are verified on macOS. The GUI items below are not.
 
 ## Commands
 
 ```sh
 ./bundle.sh                 # release build -> target/bundle.noindex/JPEGmicro.app (icon, Info.plist, ad-hoc codesign)
-./bundle.sh --install       # also copies to /Applications/Werkzeuge
+./bundle.sh --install       # also quits a running copy safely and copies to /Applications/Werkzeuge
 cargo run --release --bin jpegmicro-cli -- --dry-run <files or folders>
-cargo run --release --bin jpegmicro -- <paths>   # GUI; paths on argv are processed at launch
+JPEGMICRO_DRY_RUN=1 mac/run-dev.sh   # the app on a dev engine, touching nothing
 ```
 
 The first build compiles MozJPEG from C (mozjpeg-sys). No nasm is needed on ARM.
@@ -26,7 +27,8 @@ The first build compiles MozJPEG from C (mozjpeg-sys). No nasm is needed on ARM.
 | Path | Contents |
 |---|---|
 | `src/lib.rs` | Pipeline: `collect_jpegs`, `process_file`, `analyze`, `replace_file`, `worker_pool` |
-| `src/main.rs` | eframe/egui app: palettes and fonts, settings bar, empty state, file rows with size bars, footer totals, persisted prefs |
+| `src/serve.rs` | `--serve`: jobs on stdin, one JSON event per file on stdout, shared pool, safe stop on stdin EOF |
+| `mac/Sources/JPEGmicro/` | SwiftUI app. `Engine.swift` runs the engine and holds the rows; `Screen.swift` the tracks; `Theme.swift` palette and controls; `App.swift` window, drop, quit |
 | `src/bin/cli.rs` | CLI with `--strict/--balanced/--aggressive`, `--min-saving N`, `--dry-run` |
 | `bundle.sh` | Builds the .app; makes the .icns with `sips` + `iconutil` |
 | `assets/icon.png` | 1024 px icon source (blue rounded square with "μ" and "JPEG") |
@@ -36,7 +38,6 @@ The first build compiles MozJPEG from C (mozjpeg-sys). No nasm is needed on ARM.
 
 | Crate | Version | Notes |
 |---|---|---|
-| eframe / egui | 0.37 | New API: `App::ui(&mut self, ui, frame)`, `egui::Panel::top/bottom(id).show(ui, ..)`, `CentralPanel::default().show(ui, ..)`. `persistence` feature on. |
 | mozjpeg | 0.10 | Errors arrive as **panics**. All codec work is wrapped in `catch_unwind`, and `panic = "unwind"` is set in the release profile. |
 | dssim-core | 3.5 | AGPL-3.0. Release binaries are therefore AGPL-3.0 as a whole; README and THIRD_PARTY_LICENSES say so. Replacing it with a permissive metric (e.g. ssimulacra2) would mean recalibrating the thresholds. |
 | rayon | 1 | File-level parallelism through `worker_pool()`, capped at 6 threads to bound memory |
@@ -62,7 +63,14 @@ The first build compiles MozJPEG from C (mozjpeg-sys). No nasm is needed on ARM.
 
    On any error the temp file is removed and the original stays untouched.
 
-## Design (`src/main.rs`)
+## App and engine
+
+- The app compresses nothing. It starts `Contents/MacOS/jpegmicro-cli --serve` on the first drop and writes one job per line: `strictness\tmin saving\tpath\t…`. The engine prints `queued`, `working`, `done` or `failed` per file, with every label already formatted. See `src/serve.rs`.
+- One engine process and one pool for every drop, so a second drop joins the batch instead of doubling memory.
+- Quitting closes the engine's stdin. The engine starts nothing new, `close_swaps()` refuses new swaps, a swap under way lands, then it exits; analyses that haven't touched the disk are dropped. The app answers `applicationShouldTerminate` with `.terminateLater` until then, so ⌘Q, closing the window and a crash of the app are all safe.
+- Dev aids: `JPEGMICRO_CLI` (engine path), `JPEGMICRO_DRY_RUN=1`, `JPEGMICRO_OPEN=/a:/b` (paths at launch; argv paths would make AppKit open them as documents and skip the window), `JPEGMICRO_THEME=dark|light`.
+
+## Design (`mac/`)
 
 Hardware skin, after Klevgrand plugins, Ableton Live and fm1-sampler: the window is a device with a faceplate, a recessed screen and a few physical controls.
 
@@ -70,7 +78,7 @@ Hardware skin, after Klevgrand plugins, Ableton Live and fm1-sampler: the window
 - Screen: one track per file. Each track's LED meter is as long as the original file, relative to the largest in the list. Kept bytes light grey segments; removed bytes light orange. Statuses are uppercase LCD text; details go in tooltips; right-click offers Show in Finder.
 - Control row: a three-position STRICTNESS switch, a MIN SAVING arc knob (drag up or down, arrow keys when focused, double-click resets to 5%), an orange SAVED readout and a CLEAR button. Custom controls report accessibility roles (radio button, slider, button).
 - Orange `#FF6A1F` is the only accent and always means saved bytes or the active setting. The error color is a pink-red (hue 349°) so it stays apart from the orange (hue 18°) in adjacent rows. Dim light text is 4.75:1 on the face.
-- Type: DIN Alternate Bold for the wordmark and faceplate labels, SF Mono on screens, SF Pro for tooltips and menus. All load from the system at startup, with egui's fonts as fallback.
+- Type: DIN Alternate Bold for the wordmark and faceplate labels, SF Mono on screens, SF Pro for tooltips and menus.
 
 | Token | Light face | Dark face |
 |---|---|---|
@@ -82,7 +90,6 @@ Hardware skin, after Klevgrand plugins, Ableton Live and fm1-sampler: the window
 | Error (screen text) | `#FF5C7A` | same |
 
 - macOS conventions: overlay scrollbars, a 0.6 s tooltip delay, labels that can't be selected, and ⌘W to close.
-- egui stops repainting a window that macOS reports as covered, so screenshots of a background window show stale progress. For the same reason a Dock bounce when a batch finishes wouldn't fire reliably, so there is none.
 
 ## Settings
 
@@ -126,7 +133,7 @@ Test set: 16 iPhone 14 Pro JPEGs (12 MP, 4:2:0, q≈93, GPS, Photos xattrs). The
 
 ## Unverified on macOS
 
-1. **Drag-and-drop** onto the window through `raw.dropped_files`. Check folders as well as files.
+1. **Drag-and-drop** onto the window from Finder. Check folders as well as files.
 2. **Trash.** Check that the original appears in the Trash and that no permission prompt appears in the GUI.
 3. **Photos and Preview** show the same date and location after processing.
 4. **bundle.sh.** Check the icon in the Dock and that the app launches from /Applications/Werkzeuge.
@@ -146,6 +153,6 @@ Test set: 16 iPhone 14 Pro JPEGs (12 MP, 4:2:0, q≈93, GPS, Photos xattrs). The
 
 - The footer's saved % uses the size of every finished file as the denominator, including skipped files.
 - Settings changed mid-run apply only to the next drop.
-- Closing the window (or ⌘W) while a file is between the temp write and the final rename waits for that file to land, because quitting then would leave the original in the Trash with nothing at its path. Other files still in the queue are dropped on quit and stay untouched. ⌘Q is not intercepted.
+- Quitting by any route (⌘Q, ⌘W, the close button) waits only for a file between the temp write and the final rename. Everything else is dropped and stays untouched. A force quit or kill of the app still closes the engine's stdin, so the engine finishes safely on its own.
 - If the final rename fails after the original is in the Trash, the temp file is kept and the error names it, so no bytes are lost.
 - MPF files (iPhone HDR gain maps, Ultra HDR) are skipped. Supporting them would mean re-appending the secondary images after EOI and rewriting the MPF offsets.

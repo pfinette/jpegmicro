@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 
-# Build JPEGmicro.app. Pass --install to copy it into /Applications/Werkzeuge (set APPS_DIR to change).
+# Build JPEGmicro.app: the SwiftUI app (mac/) with the Rust engine (jpegmicro-cli) beside it.
+# Pass --install to copy it into /Applications/Werkzeuge (set APPS_DIR to change).
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
 cargo build --release
+swift build -c release --package-path mac
 
 # Assembled in a .noindex folder, so Spotlight and Alfred don't list a second copy.
 APP="target/bundle.noindex/JPEGmicro.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp target/release/jpegmicro "$APP/Contents/MacOS/JPEGmicro"
+cp "$(swift build -c release --package-path mac --show-bin-path)/JPEGmicro" "$APP/Contents/MacOS/JPEGmicro"
 cp target/release/jpegmicro-cli "$APP/Contents/MacOS/jpegmicro-cli"
 cp LICENSE THIRD_PARTY_LICENSES "$APP/Contents/Resources/"
 
@@ -40,7 +42,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -54,6 +56,11 @@ codesign --force --deep --sign - "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "--install" ]]; then
+  # A normal quit lets a file mid-swap land first.
+  if pgrep -xq JPEGmicro; then
+    osascript -e 'quit app "JPEGmicro"'
+    for _ in {1..100}; do pgrep -xq JPEGmicro || break; sleep 0.2; done
+  fi
   APPS_DIR="${APPS_DIR:-/Applications/Werkzeuge}"
   mkdir -p "$APPS_DIR"
   rm -rf "$APPS_DIR/JPEGmicro.app"

@@ -11,7 +11,7 @@ JPEGmicro is a small macOS app that makes JPEGs smaller without making them look
 Requirements:
 
 - Apple Silicon Mac (M1 or later). There is no Intel build.
-- macOS 13 Ventura or later.
+- macOS 15 Sequoia or later.
 
 Steps:
 
@@ -43,6 +43,7 @@ Either step is needed only once. Building from source avoids it entirely.
 - CMYK JPEGs and multi-picture JPEGs (HDR gain maps) are skipped. HEIC, PNG and other formats are ignored.
 - Hidden files and symlinks are ignored. Folders are searched recursively.
 - The new file is written beside the original, verified, and only then swapped in. If anything fails, the original stays untouched.
+- Quitting is safe at any moment. A file being swapped lands first; files still being analyzed are left as they were.
 
 ## Strictness
 
@@ -67,13 +68,14 @@ The app bundle includes a CLI that runs the same pipeline:
 | `--strict`, `--balanced`, `--aggressive` | Strictness (default: aggressive) |
 | `--min-saving <percent>` | Replace only if at least this much smaller (default: 5) |
 | `--dry-run` | Report savings without touching files |
+| `--serve` | Take jobs on stdin and print JSON events, as the app does |
 | `-h`, `--help` | Show help |
 
 Without `--dry-run`, the CLI replaces files and moves originals to the Trash, like the app.
 
 ## Build from source
 
-Needs Rust (`rustup`) and the Xcode command-line tools (`xcode-select --install`).
+Needs Rust (`rustup`) and the Xcode command-line tools with Swift 6 (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/pfinette/jpegmicro.git
@@ -89,8 +91,9 @@ The first build compiles MozJPEG from C source and takes a few minutes. `bundle.
 | Path | Contents |
 |---|---|
 | `src/lib.rs` | Pipeline: decode, quality search, metadata copy, safe swap |
-| `src/main.rs` | egui app |
+| `src/serve.rs` | The engine mode the app drives: jobs in, JSON events out |
 | `src/bin/cli.rs` | CLI |
+| `mac/` | The SwiftUI app |
 | `bundle.sh` | Builds and signs the .app |
 | `assets/icon.png` | App icon source |
 | `about.toml`, `about.hbs` | `cargo about` config that generates `THIRD_PARTY_LICENSES` |

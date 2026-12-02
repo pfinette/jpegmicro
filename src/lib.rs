@@ -2,6 +2,8 @@
 //! DSSIM still scores as visually identical, keep its metadata, and swap it in
 //! place with the original moved to the Trash.
 
+pub mod serve;
+
 use std::fs;
 use std::io::{self, Write};
 use std::panic::{self, AssertUnwindSafe};
@@ -12,7 +14,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use dssim_core::{Dssim, DssimImage};
 use mozjpeg::{ALL_MARKERS, ColorSpace, Compress, Decompress, Marker, PixelDensity};
 use rgb::RGB8;
-use serde::{Deserialize, Serialize};
 
 /// Prefix of the COM marker written into every file JPEGmicro produces.
 pub const TAG_PREFIX: &[u8] = b"JPEGmicro v1";
@@ -21,7 +22,7 @@ pub const TAG_PREFIX: &[u8] = b"JPEGmicro v1";
 const Q_MIN: u8 = 40;
 const Q_MAX: u8 = 95;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strictness {
     Strict,
     Balanced,
@@ -206,26 +207,38 @@ static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 
 struct InFlight;
 
-/// Files between writing the temp file and renaming it into place.
-/// Quitting then would leave the original in the Trash and nothing at its path.
-static SWAPPING: AtomicUsize = AtomicUsize::new(0);
+/// Files between writing the temp file and renaming it into place, and whether
+/// new swaps are refused. Quitting mid-swap would leave the original in the
+/// Trash and nothing at its path.
+static SWAPS: Mutex<(usize, bool)> = Mutex::new((0, false));
 
 pub fn swap_in_progress() -> bool {
-    SWAPPING.load(Ordering::SeqCst) > 0
+    SWAPS.lock().unwrap_or_else(|e| e.into_inner()).0 > 0
+}
+
+/// Refuse every swap from now on, so the process can exit once
+/// `swap_in_progress` turns false. A refused file is left untouched.
+pub fn close_swaps() {
+    SWAPS.lock().unwrap_or_else(|e| e.into_inner()).1 = true;
 }
 
 struct Swap;
 
 impl Swap {
-    fn enter() -> Self {
-        SWAPPING.fetch_add(1, Ordering::SeqCst);
-        Swap
+    /// None once `close_swaps` has run.
+    fn enter() -> Option<Self> {
+        let mut s = SWAPS.lock().unwrap_or_else(|e| e.into_inner());
+        if s.1 {
+            return None;
+        }
+        s.0 += 1;
+        Some(Swap)
     }
 }
 
 impl Drop for Swap {
     fn drop(&mut self) {
-        SWAPPING.fetch_sub(1, Ordering::SeqCst);
+        SWAPS.lock().unwrap_or_else(|e| e.into_inner()).0 -= 1;
     }
 }
 
@@ -442,7 +455,7 @@ pub fn replace_file(path: &Path, new_bytes: &[u8]) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().ok_or_else(|| io::Error::other("no file name"))?;
     let tmp = dir.join(format!(".{}.jpegmicro-tmp", name.to_string_lossy()));
-    let _swap = Swap::enter();
+    let Some(_swap) = Swap::enter() else { return Err(io::Error::other("stopped before replacing")) };
     let mut trashed = false;
 
     let result = (|| {
@@ -570,6 +583,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn closed_swaps_leave_the_file_alone() {
+        let path = std::env::temp_dir().join(format!("jpegmicro-gate-{}.jpg", std::process::id()));
+        fs::write(&path, b"original").unwrap();
+        close_swaps();
+        assert!(replace_file(&path, b"new").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        assert!(!path.with_file_name(format!(".{}.jpegmicro-tmp", path.file_name().unwrap().to_string_lossy())).exists());
+        assert!(!swap_in_progress());
+        fs::remove_file(&path).unwrap();
     }
 
     #[test]

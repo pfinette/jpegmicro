@@ -1,6 +1,6 @@
 [package]
 name = "jpegmicro"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 description = "Drop JPEGs on a window; they get smaller without looking different."
 license = "MIT"
@@ -12,20 +12,14 @@ name = "jpegmicro"
 path = "src/lib.rs"
 
 [[bin]]
-name = "jpegmicro"
-path = "src/main.rs"
-
-[[bin]]
 name = "jpegmicro-cli"
 path = "src/bin/cli.rs"
 
 [dependencies]
 dssim-core = "3.5"
-eframe = { version = "0.37", features = ["persistence"] }
 mozjpeg = "0.10"
 rayon = "1"
 rgb = "0.8.53"
-serde = { version = "1", features = ["derive"] }
 trash = "5"
 xattr = "1"
 

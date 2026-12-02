@@ -12,12 +12,14 @@ Options:
   --strict | --balanced | --aggressive   How much difference to allow (default: aggressive)
   --min-saving <percent>                 Replace only if at least this much smaller (default: 5)
   --dry-run                              Report what would happen; change nothing
+  --serve                                Take jobs on stdin and print JSON events (JPEGmicro.app's engine)
   -h, --help                             Show this help";
 
 fn main() -> ExitCode {
     let mut strictness = Strictness::Aggressive;
     let mut min_saving = 5.0;
     let mut dry_run = false;
+    let mut serve = false;
     let mut inputs = Vec::new();
 
     let mut args = std::env::args().skip(1);
@@ -27,6 +29,7 @@ fn main() -> ExitCode {
             "--balanced" => strictness = Strictness::Balanced,
             "--aggressive" => strictness = Strictness::Aggressive,
             "--dry-run" => dry_run = true,
+            "--serve" => serve = true,
             "--min-saving" => match args.next().and_then(|v| v.parse().ok()) {
                 Some(v) => min_saving = v,
                 None => return usage_error("--min-saving needs a number"),
@@ -38,6 +41,11 @@ fn main() -> ExitCode {
             s if s.starts_with('-') => return usage_error(&format!("unknown option {s}")),
             _ => inputs.push(PathBuf::from(arg)),
         }
+    }
+    if serve {
+        // Returns once stdin closes and no swap is running; exiting then drops unfinished analyses.
+        jpegmicro::serve::serve(std::io::stdin().lock(), std::sync::Arc::new(std::sync::Mutex::new(std::io::stdout())), dry_run);
+        return ExitCode::SUCCESS;
     }
     if inputs.is_empty() {
         return usage_error("no files given");
