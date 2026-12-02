@@ -15,7 +15,11 @@ struct ScreenView: View {
                 VStack(spacing: 14) {
                     Text(dropping ? "RELEASE TO SHRINK" : "DROP PHOTOS OR FOLDERS").font(.mono(15)).tracking(2)
                         .foregroundStyle(dropping ? Theme.accent : Theme.screenText)
-                    Text("Each JPEG gets as small as it can without looking different.").font(.mono(11)).foregroundStyle(Theme.screenDim)
+                    VStack(spacing: 6) {
+                        Text("Each JPEG gets as small as it can without looking different.")
+                        Text("Or press ⌘O to choose them.")
+                    }
+                    .font(.mono(11)).foregroundStyle(Theme.screenDim)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

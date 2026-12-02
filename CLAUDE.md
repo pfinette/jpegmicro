@@ -68,6 +68,7 @@ The first build compiles MozJPEG from C (mozjpeg-sys). No nasm is needed on ARM.
 - The app compresses nothing. It starts `Contents/MacOS/jpegmicro-cli --serve` on the first drop and writes one job per line: `strictness\tmin saving\tpath\t…`. The engine prints `queued`, `working`, `done` or `failed` per file, with every label already formatted. See `src/serve.rs`.
 - One engine process and one pool for every drop, so a second drop joins the batch instead of doubling memory.
 - Quitting closes the engine's stdin. The engine starts nothing new, `close_swaps()` refuses new swaps, a swap under way lands, then it exits; analyses that haven't touched the disk are dropped. The app answers `applicationShouldTerminate` with `.terminateLater` until then, so ⌘Q, closing the window and a crash of the app are all safe.
+- ⌘O (Add Photos…) opens a panel for files and folders, so the app works without dragging. A job that adds nothing gets `{"event":"none"}` and the LCD reads NO NEW JPEGS.
 - Dev aids: `JPEGMICRO_CLI` (engine path), `JPEGMICRO_DRY_RUN=1`, `JPEGMICRO_OPEN=/a:/b` (paths at launch; argv paths would make AppKit open them as documents and skip the window), `JPEGMICRO_THEME=dark|light`.
 
 ## Design (`mac/`)

@@ -11,6 +11,8 @@ enum Theme {
     static let dim = dyn(0x66635D, 0x9A978F)
     static let screen = dyn(0x1A1B1D, 0x17181A)
     static let edge = dyn(0x9C9890, 0x0E0E0F)
+    /// A key that can't be pressed: quiet, but still legible on both faces.
+    static let off = dyn(0xA29E96, 0x6B6964)
 
     static let screenText = fixed(0xE6E4DE)
     static let screenDim = fixed(0x828488)
@@ -173,7 +175,7 @@ private struct KeyStyle: ButtonStyle {
     let enabled: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        let ink = enabled ? Theme.ink : Theme.groove
+        let ink = enabled ? Theme.ink : Theme.off
         return configuration.label
             .font(.din(11)).tracking(1.2).foregroundStyle(ink)
             .frame(width: 64, height: 24)
@@ -190,7 +192,7 @@ struct SavedReadout: View {
 
     var body: some View {
         HStack {
-            Text(bytes > 0 ? formatSize(bytes) : "0 B").font(.mono(20)).foregroundStyle(bytes > 0 ? Theme.accent : Theme.screenDim)
+            Text(bytes > 0 ? formatSize(bytes) : "0").font(.mono(20)).foregroundStyle(bytes > 0 ? Theme.accent : Theme.screenDim)
             Spacer()
             if bytes > 0 { Text("\(Int(pct.rounded()))%").font(.mono(12)).foregroundStyle(Theme.screenDim) }
         }

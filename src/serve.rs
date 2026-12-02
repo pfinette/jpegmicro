@@ -13,6 +13,8 @@
 //! - `done`: `before`, `saved`, `sizes` and `pct` when it shrank, else `status`; `tip` when there is more to say
 //! - `failed`: `status`, `tip`
 //!
+//! A job that adds no file (no JPEGs, or only ones already queued) prints `{"event":"none"}`.
+//!
 //! When stdin closes, nothing new starts and no new swap begins. A swap
 //! already under way lands, then `serve` returns and the engine exits, dropping
 //! analyses that haven't touched the disk. The app closes stdin to quit, and an
@@ -61,6 +63,10 @@ pub fn serve<R: BufRead, W: Write + Send + 'static>(input: R, out: Arc<Mutex<W>>
         {
             let mut a = shared.active.lock().unwrap();
             files.retain(|f| a.insert(f.clone()));
+        }
+        if files.is_empty() {
+            shared.emit(r#"{"event":"none"}"#.to_string());
+            continue;
         }
         let jobs: Vec<(usize, PathBuf)> = files
             .into_iter()
@@ -241,6 +247,7 @@ mod tests {
 
         // Two files: queued, working and finished each; the bad job lines are ignored.
         assert_eq!(lines.len(), 6, "{text}");
+        assert!(!text.contains("none"), "{text}");
         assert!(text.contains(r#""name":"a \"quoted\".jpg""#), "{text}");
         assert!(text.contains(r#""event":"done","id":0,"before":"#) && text.contains(r#""pct":"−"#), "{text}");
         assert!(text.contains(r#""event":"failed","id":1,"status":"COULDN'T SHRINK""#), "{text}");
@@ -251,7 +258,8 @@ mod tests {
     fn closing_stdin_starts_nothing_new() {
         let out = Arc::new(Mutex::new(Vec::new()));
         serve(format!("aggressive\t5\t{}\n", std::env::temp_dir().join("none.jpg").display()).as_bytes(), out.clone(), true);
-        assert!(!String::from_utf8(out.lock().unwrap().clone()).unwrap().contains("working"));
+        // A missing file adds nothing, and the engine says so.
+        assert_eq!(String::from_utf8(out.lock().unwrap().clone()).unwrap(), "{\"event\":\"none\"}\n");
     }
 
     #[test]

@@ -32,7 +32,7 @@ struct Row: Identifiable {
 
 private struct Event: Decodable {
     let event: String
-    let id: Int
+    var id: Int?
     var path: String?
     var name: String?
     var size: Int?
@@ -141,12 +141,16 @@ final class Engine {
     }
 
     private func apply(_ e: Event) {
-        if e.event == "queued" {
-            index[e.id] = rows.count
-            rows.append(Row(id: e.id, path: e.path ?? "", name: e.name ?? "", size: e.size ?? 0))
+        guard let id = e.id else {
+            if e.event == "none" { problem = "NO NEW JPEGS" }
             return
         }
-        guard let i = index[e.id], rows.indices.contains(i) else { return }
+        if e.event == "queued" {
+            index[id] = rows.count
+            rows.append(Row(id: id, path: e.path ?? "", name: e.name ?? "", size: e.size ?? 0))
+            return
+        }
+        guard let i = index[id], rows.indices.contains(i) else { return }
         switch e.event {
         case "working": rows[i].status = .working
         case "done": rows[i].status = .done(before: e.before ?? 0, saved: e.saved ?? 0, sizes: e.sizes, pct: e.pct, status: e.status, tip: e.tip)

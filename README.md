@@ -2,7 +2,7 @@
 
 ![JPEGmicro after processing a batch of photos](assets/screenshot.png)
 
-JPEGmicro is a small macOS app that makes JPEGs smaller without making them look different. Drop photos or folders on the window. Each photo is re-encoded with MozJPEG at the lowest quality that DSSIM, a perceptual image metric, still scores as visually identical to the original.
+JPEGmicro is a small macOS app that makes JPEGs smaller without making them look different. Drop photos or folders on the window, or press ⌘O to choose them. Each photo is re-encoded with MozJPEG at the lowest quality that DSSIM, a perceptual image metric, still scores as visually identical to the original.
 
 > **Warning: JPEGmicro overwrites your files.** The smaller file replaces the original in place, and the original goes to the Trash. Keep a backup of any photos you care about before you run it, and check the results before you empty the Trash.
 

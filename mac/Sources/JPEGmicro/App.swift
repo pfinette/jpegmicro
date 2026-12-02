@@ -48,6 +48,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 /// The two settings, kept between launches.
 enum Prefs {
+    /// ⌘O: pick photos or folders, for anyone who can't drag.
+    @MainActor static func choose() {
+        let panel = NSOpenPanel()
+        panel.message = "Choose photos or folders to shrink. Originals go to the Trash."
+        panel.prompt = "Shrink"
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.allowedContentTypes = [.jpeg, .folder]
+        if panel.runModal() == .OK { add(panel.urls) }
+    }
+
     @MainActor static func add(_ urls: [URL]) {
         let d = UserDefaults.standard
         let strictness = Strictness(rawValue: d.string(forKey: "strictness") ?? "") ?? .aggressive
@@ -65,7 +76,11 @@ struct JPEGmicroApp: App {
             .windowStyle(.hiddenTitleBar)
             .windowBackgroundDragBehavior(.enabled)
             .defaultSize(width: 780, height: 540)
-            .commands { CommandGroup(replacing: .newItem) {} }
+            .commands {
+                CommandGroup(replacing: .newItem) {
+                    Button("Add Photos…") { Prefs.choose() }.keyboardShortcut("o")
+                }
+            }
     }
 }
 
