@@ -8,27 +8,7 @@ JPEGmicro is a small macOS app that makes JPEGs smaller without making them look
 
 ## Install
 
-Requirements:
-
-- Apple Silicon Mac (M1 or later). There is no Intel build.
-- macOS 15 Sequoia or later.
-
-Steps:
-
-1. Download `JPEGmicro-<version>-arm64.zip` from [GitHub Releases](https://github.com/pfinette/jpegmicro/releases).
-2. Unzip it and move `JPEGmicro.app` to `/Applications`.
-3. Open it once as described below.
-
-The app is not signed with an Apple Developer ID or notarized, so macOS blocks it the first time. On macOS 15 Sequoia and later, right-click → Open no longer bypasses this. Use one of these instead:
-
-- **System Settings.** Open the app once and dismiss the warning. Go to System Settings → Privacy & Security, scroll to the Security section, and click **Open Anyway** next to JPEGmicro. Confirm with your password.
-- **Terminal.** Remove the quarantine flag that macOS added when you downloaded the zip:
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/JPEGmicro.app
-  ```
-
-Either step is needed only once. Building from source avoids it entirely.
+JPEGmicro is build-only. There is no download, so you build it on your own Mac as [Build from source](#build-from-source) describes. It needs macOS 15 Sequoia or later and is built and tested on Apple Silicon. A copy you build yourself opens without a Gatekeeper warning.
 
 ## What it keeps
 
@@ -102,13 +82,13 @@ The first build compiles MozJPEG from C source and takes a few minutes. `bundle.
 
 JPEGmicro's own source code is under the [MIT License](LICENSE). It is provided AS IS, without warranty of any kind. The author accepts no liability for any damage or data loss from using it.
 
-### Notice for binaries
+### Third-party code
 
-Release binaries link [dssim-core](https://github.com/kornelski/dssim), which is licensed under the GNU Affero General Public License v3.0. The distributed `JPEGmicro.app` as a whole is therefore licensed under AGPL-3.0. Its complete source code is this repository.
+A build links [dssim-core](https://github.com/kornelski/dssim), which is licensed under the GNU Affero General Public License v3.0. A built `JPEGmicro.app` as a whole is therefore under AGPL-3.0. Its complete source code is this repository.
 
-Release binaries also include MozJPEG. This software is based in part on the work of the Independent JPEG Group.
+A build also includes MozJPEG. This software is based in part on the work of the Independent JPEG Group.
 
-[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists every bundled dependency with its full license text. A copy ships inside the app at `JPEGmicro.app/Contents/Resources/`. To regenerate it after changing dependencies:
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists every bundled dependency with its full license text. `bundle.sh` copies it into the app at `JPEGmicro.app/Contents/Resources/`. To regenerate it after changing dependencies:
 
 ```sh
 cargo install cargo-about --locked --features cli

@@ -49,8 +49,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signature. The app is not notarized, so Gatekeeper blocks the first
-# launch of a downloaded copy until the user allows it.
+# Ad-hoc signature. The app is not notarized.
 codesign --force --deep --sign - "$APP"
 
 echo "Built $APP"
