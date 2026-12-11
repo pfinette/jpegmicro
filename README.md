@@ -75,7 +75,7 @@ The first build compiles MozJPEG from C source and takes a few minutes. `bundle.
 | `src/bin/cli.rs` | CLI |
 | `mac/` | The SwiftUI app |
 | `bundle.sh` | Builds and signs the .app |
-| `assets/icon.png` | App icon source |
+| `assets/icon.svg`, `assets/icon.png` | App icon source and its 1024 px render |
 | `about.toml`, `about.hbs` | `cargo about` config that generates `THIRD_PARTY_LICENSES` |
 
 ## License
