@@ -31,7 +31,7 @@ The first build compiles MozJPEG from C (mozjpeg-sys). No nasm is needed on ARM.
 | `mac/Sources/JPEGmicro/` | SwiftUI app. `Engine.swift` runs the engine and holds the rows; `Screen.swift` the tracks; `Theme.swift` palette and controls; `App.swift` window, drop, quit |
 | `src/bin/cli.rs` | CLI with `--strict/--balanced/--aggressive`, `--min-saving N`, `--dry-run` |
 | `bundle.sh` | Builds the .app; makes the .icns with `sips` + `iconutil` |
-| `assets/icon.svg`, `assets/icon.png` | Icon source (Phosphor image glyph on its oxide red plate, made with the hardware-ui `phosphor_icon.py`) and its 1024 px render, which `bundle.sh` reads |
+| `assets/icon.svg`, `assets/icon.png` | Icon source (Phosphor image glyph on its heather plate, made with the hardware-ui `phosphor_icon.py`) and its 1024 px render, which `bundle.sh` reads |
 | `about.toml`, `about.hbs` | cargo-about config. `cargo about generate about.hbs -o THIRD_PARTY_LICENSES` after any dependency change |
 
 ## Stack
