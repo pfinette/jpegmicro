@@ -2,9 +2,9 @@
 
 > I built JPEGmicro for my own use. It has no releases, no support and no roadmap. Fork it freely.
 
-![JPEGmicro after processing a batch of photos](assets/screenshot.png)
+![JPEGmicro after shrinking a batch of photos](assets/screenshot.png)
 
-JPEGmicro is a small macOS app that makes JPEGs smaller without making them look different. Drop photos or folders on the window, or press ⌘O to choose them. Each photo is re-encoded with MozJPEG at the lowest quality that DSSIM, a perceptual image metric, still scores as visually identical to the original.
+JPEGmicro is a small macOS app that makes JPEGs smaller without making them look different. Drop photos or folders on the window, or press ⌘O (File, Add Photos) to choose them in a file dialog. Each photo is re-encoded with MozJPEG at the lowest quality that DSSIM, a perceptual image metric, still scores as visually identical to the original.
 
 > **Warning: JPEGmicro overwrites your files.** The smaller file replaces the original in place, and the original goes to the Trash. Keep a backup of any photos you care about before you run it, and check the results before you empty the Trash.
 
@@ -35,14 +35,14 @@ JPEGmicro is build-only. There is no download, so you build it on your own Mac a
 | Balanced | 0.0010 | Smaller savings; safe middle ground |
 | Aggressive | 0.0020 | Default. Biggest savings; still hard to tell apart at 100% zoom |
 
-Quality is searched between 40 and 95.
+Quality is searched between 40 and 95. The window sets Strictness with a three-way switch and the minimum saving with a knob (0 to 30%, default 5). Both are kept between launches. Clear empties the list once a batch is done.
 
 ## Command line
 
 The app bundle includes a CLI that runs the same pipeline:
 
 ```sh
-/Applications/JPEGmicro.app/Contents/MacOS/jpegmicro-cli --dry-run ~/Pictures/some-folder
+/Applications/Werkzeuge/JPEGmicro.app/Contents/MacOS/jpegmicro-cli --dry-run ~/Pictures/some-folder
 ```
 
 | Option | Effect |
